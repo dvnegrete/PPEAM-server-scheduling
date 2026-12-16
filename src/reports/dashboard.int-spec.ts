@@ -628,11 +628,14 @@ describe('Tablero de administradores (integración)', () => {
 
       // Es la redacción acordada, palabra por palabra: el grupo de suplencias no
       // es el del punto y el mensaje tiene que decir a dónde habría que llegar.
+      // Solo la petición: los turnos van como opciones de la encuesta.
       expect(borrador.substitutesText).toBe(
         'Queridos hermanos. Requerimos su apoyo para cubrir las siguientes necesidades en el ' +
-          '*Pto. 3 Chipitlan, Secundaria #4* en los siguientes turnos:\n\n' +
-          'Dom. 30 de *07:00 a 09:00 am* (Un(a) Participante)',
+          '*Pto. 3 Chipitlan, Secundaria #4* en los siguientes turnos:',
       );
+      expect(borrador.options.map((o) => o.text)).toEqual([
+        'Dom. 30 de *07:00 a 09:00 am* (Un(a) Participante)',
+      ]);
     });
 
     it('usa solo el nombre del punto cuando no tiene dirección registrada', async () => {
@@ -644,7 +647,7 @@ describe('Tablero de administradores (integración)', () => {
 
       const borrador = await poll.build(location.id, RANGO_INICIO, RANGO_FIN);
 
-      expect(borrador.substitutesText.split('\n')[0]).toBe(
+      expect(borrador.substitutesText).toBe(
         'Queridos hermanos. Requerimos su apoyo para cubrir las siguientes necesidades en el ' +
           '*Pto. 3 Chipitlan* en los siguientes turnos:',
       );
@@ -655,22 +658,11 @@ describe('Tablero de administradores (integración)', () => {
 
       const borrador = await poll.build(location.id, RANGO_INICIO, RANGO_FIN);
 
-      // Sin turnos, el aviso es el mismo para los dos grupos: no se arma la
-      // petición a suplencias, que es la que nombra el punto.
-      expect(borrador.substitutesText).toBe(borrador.plainText);
-      expect(borrador.substitutesText).not.toContain(location.name);
-      expect(borrador.substitutesText).not.toContain('Requerimos su apoyo');
-      expect(borrador.substitutesText).toContain('no hay turnos por cubrir');
-    });
-
-    it('lo dice con claridad cuando no hace falta cubrir nada', async () => {
-      const { location } = await escenario(3);
-      const borrador = await poll.build(location.id, RANGO_INICIO, RANGO_FIN);
-
-      expect(borrador.options).toHaveLength(0);
       // Sin la petición de apoyo delante: pedir ayuda y decir que no hace falta
       // se contradice.
-      expect(borrador.plainText).toBe(
+      expect(borrador.options).toHaveLength(0);
+      expect(borrador.substitutesText).not.toContain(location.name);
+      expect(borrador.substitutesText).toBe(
         'Queridos hermanos. Por ahora no hay turnos por cubrir. ¡Gracias!',
       );
     });

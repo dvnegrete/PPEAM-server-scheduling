@@ -29,9 +29,10 @@ export interface PollDraft {
   /** Pregunta de la encuesta, ya redactada con el rango elegido. */
   question: string;
   options: PollOption[];
-  /** Texto completo, por si prefieren publicarlo como mensaje normal. */
-  plainText: string;
-  /** Petición de apoyo para el grupo de suplencias, con la ubicación del punto. */
+  /**
+   * Pregunta para la encuesta del grupo de suplencias, con la ubicación del
+   * punto. Las opciones son las mismas, así que no se repiten aquí.
+   */
   substitutesText: string;
   /** Necesidades encontradas en el rango, antes de recortar a 12. */
   totalNeeded: number;
@@ -102,13 +103,10 @@ export class PollDraftService {
     // const question = this.questionText(from, to, location.timezone);
     const question = `Queridos hermanos. Requerimos su apoyo para cubrir las siguientes necesidades en los turnos:`;
 
-    const plainText = this.plainText(question, options);
-
     return {
       question,
       options,
-      plainText,
-      substitutesText: this.substitutesText(plainText, options, location),
+      substitutesText: this.substitutesText(options, location),
       totalNeeded: necesidades.length,
       truncated: necesidades.length > WHATSAPP_POLL_MAX_OPTIONS,
       maxOptions: WHATSAPP_POLL_MAX_OPTIONS,
@@ -146,34 +144,25 @@ export class PollDraftService {
   //   return ` ¿Quién puede apoyar en el exhibidor ${rango}?`;
   // }
 
-  private plainText(question: string, options: PollOption[]): string {
-    // Sin turnos no se pide apoyo: encabezar con la petición y decir enseguida
-    // que no hace falta nada se contradice.
-    if (options.length === 0) return NOTHING_TO_COVER_MESSAGE;
-
-    const lineas = options.map((option) => option.text).join('\n');
-    return `${question}\n\n${lineas}`;
-  }
-
   /**
-   * La misma lista de turnos, pedida al grupo de suplencias.
+   * La petición de apoyo para la encuesta del grupo de suplencias.
    *
    * Ese grupo reúne gente que no pertenece a este punto, así que el mensaje no
    * puede dar por sabido de qué exhibidor se habla: la ubicación va dentro de la
-   * petición, en negritas.
+   * petición, en negritas. Los turnos van como opciones de la encuesta, igual
+   * que en la del punto.
    */
   private substitutesText(
-    plainText: string,
     options: PollOption[],
     location: { name: string; address: string | null },
   ): string {
-    // Sin turnos por cubrir no hay apoyo que pedir, y el aviso de que no hace
-    // falta publicar nada es el mismo para los dos grupos.
-    if (options.length === 0) return plainText;
-    return this.plainText(this.peticionDeApoyo(location), options);
+    // Sin turnos no se pide apoyo: encabezar con la petición y decir enseguida
+    // que no hace falta nada se contradice.
+    if (options.length === 0) return NOTHING_TO_COVER_MESSAGE;
+    return this.peticionDeApoyo(location);
   }
 
-  /** El encabezado fijo del mensaje de suplencias. */
+  /** El texto fijo del mensaje de suplencias. */
   private peticionDeApoyo(location: { name: string; address: string | null }): string {
     return (
       'Queridos hermanos. Requerimos su apoyo para cubrir las siguientes necesidades en el ' +
