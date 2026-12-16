@@ -68,7 +68,7 @@ describe('Mensaje de confirmaciones para el grupo (integración)', () => {
       expect(borrador.rows).toHaveLength(2);
       expect(borrador.text).toBe(
         'Confirmamos el siguiente horario:\n' +
-          '- Sáb. 29 de *09:00 a 11:00 am*: [Martha López Ruiz] y [Ricardo Peña Soto]\n\n' +
+          '- Sáb. 29 de *09:00 a 11:00 am*: *Martha López R.* y *Ricardo Peña S.*\n\n' +
           'Gracias hermanos por su disponibilidad, Jehová les bendiga',
       );
     });
@@ -92,8 +92,8 @@ describe('Mensaje de confirmaciones para el grupo (integración)', () => {
 
       expect(borrador.text).toBe(
         'Confirmamos los siguientes horarios:\n' +
-          '- Sáb. 29 de *09:00 a 11:00 am*: [Martha López Ruiz]\n' +
-          '- Dom. 30 de *07:00 a 09:00 am*: [Elena Núñez]\n\n' +
+          '- Sáb. 29 de *09:00 a 11:00 am*: *Martha López R.*\n' +
+          '- Dom. 30 de *07:00 a 09:00 am*: *Elena Núñez*\n\n' +
           'Gracias hermanos por su disponibilidad, Jehová les bendiga',
       );
     });
@@ -116,8 +116,8 @@ describe('Mensaje de confirmaciones para el grupo (integración)', () => {
 
       expect(borrador.text).toBe(
         'Confirmamos los siguientes horarios:\n' +
-          '- Sáb. 29 de *09:00 a 11:00 am*: [Martha López Ruiz]\n' +
-          '- Dom. 30 de *07:00 a 09:00 am*: [Martha López Ruiz]\n\n' +
+          '- Sáb. 29 de *09:00 a 11:00 am*: *Martha López R.*\n' +
+          '- Dom. 30 de *07:00 a 09:00 am*: *Martha López R.*\n\n' +
           'Gracias hermano(a) por su disponibilidad, Jehová le bendiga',
       );
     });
@@ -131,7 +131,7 @@ describe('Mensaje de confirmaciones para el grupo (integración)', () => {
       const borrador = await confirmaciones.build(location.id);
 
       expect(borrador.rows[0].name).toBe('Dora Sosa');
-      expect(borrador.text).toContain('[Dora Sosa]');
+      expect(borrador.text).toContain('*Dora Sosa*');
     });
 
     it('deja fuera los turnos que ya pasaron', async () => {
@@ -233,8 +233,8 @@ describe('Mensaje de confirmaciones para el grupo (integración)', () => {
       const resultado = await confirmaciones.announce(location.id, [deMartha], encargado);
 
       expect(resultado.draft.rows.map((row) => row.key)).toEqual([deElena]);
-      expect(resultado.draft.text).toContain('[Elena Núñez]');
-      expect(resultado.draft.text).not.toContain('[Martha López Ruiz]');
+      expect(resultado.draft.text).toContain('*Elena Núñez*');
+      expect(resultado.draft.text).not.toContain('*Martha López R.*');
     });
 
     it('si otro encargado ya la había marcado, no duplica la entrada y lo avisa', async () => {

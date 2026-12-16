@@ -86,6 +86,22 @@ export function rosterName(person: PersonName): string {
 }
 
 /**
+ * Para el mensaje de confirmaciones que se pega en el grupo:
+ * `María Guadalupe Olivares E.`
+ *
+ * Hasta dos nombres de pila, el apellido paterno completo y solo la inicial del
+ * materno. Basta para que nadie dude entre dos participantes que se llamen igual
+ * sin publicar el nombre completo en un chat. No usa el nombre elegido, por el
+ * mismo motivo que el rol del mes.
+ */
+export function confirmationName(person: PersonName): string {
+  const nombres = person.firstName.trim().split(/\s+/).slice(0, 2);
+  const materno = person.maternalSurname?.trim();
+  const inicial = materno ? `${materno[0].toUpperCase()}.` : '';
+  return [...nombres, person.paternalSurname.trim(), inicial].filter(Boolean).join(' ');
+}
+
+/**
  * Largo a partir del cual se abrevia el segundo nombre en el rol: lo que cabe
  * junto al teléfono en una columna de la imagen. «Ana María López» (15) cabe.
  */
