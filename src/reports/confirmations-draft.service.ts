@@ -57,12 +57,13 @@ interface Actor {
  *
  * Va en singular cuando el mensaje confirma a una sola persona, aunque cubra
  * varios turnos. No se guarda el sexo de los participantes, así que el singular
- * es «hermano(a)».
+ * es «hermano(a)» y el plural «hermanos(as)»: un grupo solo de hermanas no
+ * debe leerse en masculino.
  */
 export function closingMessage(people: number): string {
   return people === 1
     ? 'Gracias hermano(a) por su disponibilidad, Jehová le bendiga'
-    : 'Gracias hermanos por su disponibilidad, Jehová les bendiga';
+    : 'Gracias hermanos(as) por su disponibilidad, Jehová les bendiga';
 }
 
 /**

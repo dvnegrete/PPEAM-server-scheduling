@@ -84,7 +84,7 @@ describe('Mensaje de confirmaciones para el grupo (integración)', () => {
       expect(borrador.text).toBe(
         '✅ Confirmamos el siguiente horario:\n' +
           '- Sáb. 29 de *09:00 a 11:00 am*: *Martha López R.* y *Ricardo Peña S.*\n\n' +
-          'Gracias hermanos por su disponibilidad, Jehová les bendiga',
+          'Gracias hermanos(as) por su disponibilidad, Jehová les bendiga',
       );
     });
 
@@ -109,7 +109,7 @@ describe('Mensaje de confirmaciones para el grupo (integración)', () => {
         '✅ Confirmamos los siguientes horarios:\n' +
           '- Sáb. 29 de *09:00 a 11:00 am*: *Martha López R.*\n' +
           '- Dom. 30 de *07:00 a 09:00 am*: *Elena Núñez*\n\n' +
-          'Gracias hermanos por su disponibilidad, Jehová les bendiga',
+          'Gracias hermanos(as) por su disponibilidad, Jehová les bendiga',
       );
     });
 
