@@ -5,6 +5,7 @@ import { RecurringAssignmentsService } from './recurring-assignments.service';
 import { RecurringSyncService } from './recurring-sync.service';
 import { ScheduleGeneratorService } from './schedule-generator.service';
 import { ScheduleMaintenanceService } from './schedule-maintenance.service';
+import { ShiftCancellationService } from './shift-cancellation.service';
 import { ShiftsService } from './shifts.service';
 
 @Module({
@@ -16,6 +17,7 @@ import { ShiftsService } from './shifts.service';
     AssignmentsService,
     RecurringAssignmentsService,
     RecurringSyncService,
+    ShiftCancellationService,
   ],
   exports: [
     ShiftsService,
@@ -25,6 +27,7 @@ import { ShiftsService } from './shifts.service';
     AssignmentsService,
     RecurringAssignmentsService,
     RecurringSyncService,
+    ShiftCancellationService,
   ],
 })
 export class SchedulingModule {}

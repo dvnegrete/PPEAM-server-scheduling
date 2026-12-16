@@ -5,6 +5,7 @@ import { captainOf } from '../common/captain/captain-of';
 import { displayName } from '../common/names/person-name';
 import { TimeService } from '../common/time/time.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { cancelReasonLabel } from '../scheduling/cancel-reasons';
 import { OCCUPYING_STATUSES } from '../scheduling/shifts.service';
 
 /** Nivel de necesidad de un turno; define el color con que se pinta en el tablero. */
@@ -20,6 +21,9 @@ export interface DashboardShift {
   endMinute: number;
   startsAt: string;
   status: ShiftStatus;
+  /** Motivo ya redactado, si el turno se canceló completo. */
+  cancelledReason: string | null;
+  cancelledAt: string | null;
   capacity: number;
   occupied: number;
   /** Lugares que faltan para la **meta** del turno; es lo que se convoca. */
@@ -52,7 +56,11 @@ export interface DashboardShift {
     cancelledAt: string | null;
     reason: string | null;
     reasonCode: string | null;
+    /** El nombre del motivo, ya resuelto, también para códigos que ya no se ofrecen. */
+    reasonLabel: string | null;
     cancelledByName: string | null;
+    /** Registrada después de que empezó el turno: solo para el histórico. */
+    late: boolean;
   }>;
 }
 
@@ -174,6 +182,8 @@ export class DashboardService {
         endMinute: shift.endMinute,
         startsAt: shift.startsAt.toISOString(),
         status: shift.status,
+        cancelledReason: shift.cancelledReason,
+        cancelledAt: shift.cancelledAt?.toISOString() ?? null,
         capacity: shift.capacity,
         occupied: ocupantes.length,
         freeSlots: Math.max(0, shift.capacity - ocupantes.length),
@@ -203,7 +213,11 @@ export class DashboardService {
           cancelledAt: assignment.cancelledAt?.toISOString() ?? null,
           reason: assignment.cancelReason,
           reasonCode: assignment.cancelReasonCode,
+          reasonLabel: assignment.cancelReasonCode
+            ? cancelReasonLabel(assignment.cancelReasonCode)
+            : null,
           cancelledByName: assignment.cancelledByName,
+          late: assignment.cancelledAt !== null && assignment.cancelledAt > shift.startsAt,
         })),
       });
     }

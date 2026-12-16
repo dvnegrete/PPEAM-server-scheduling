@@ -375,6 +375,35 @@ describe('Edición administrativa de un participante (integración)', () => {
       expect(enPasado.status).toBe(AssignmentStatus.ASSIGNED);
     });
 
+    it('no se detiene en un turno cancelado por completo: ahí no hay baja que registrar', async () => {
+      const ana = await createParticipant(ctx.prisma, locationId, 'Ana López Pérez');
+      const cancelado = await createShift(ctx.prisma, locationId, {
+        startsAt: new Date('2026-08-29T13:00:00.000Z'),
+        participantIds: [ana.id],
+      });
+      await ctx.prisma.shift.update({
+        where: { id: cancelado.id },
+        data: { status: ShiftStatus.CANCELLED },
+      });
+      const futuro = await createShift(ctx.prisma, locationId, {
+        startsAt: new Date('2026-08-30T13:00:00.000Z'),
+        participantIds: [ana.id],
+      });
+
+      const { cancelledShifts } = await perfiles.updateProfile({
+        participantId: ana.id,
+        locationId,
+        status: ParticipantStatus.PAUSED,
+        ...admin,
+      });
+
+      expect(cancelledShifts).toBe(1);
+      const enFuturo = await ctx.prisma.assignment.findFirstOrThrow({
+        where: { participantId: ana.id, shiftId: futuro.id },
+      });
+      expect(enFuturo.status).toBe(AssignmentStatus.CANCELLED);
+    });
+
     it('la baja quita sus turnos fijos; la pausa los conserva', async () => {
       const ana = await createParticipant(ctx.prisma, locationId, 'Ana López Pérez');
       const beto = await createParticipant(ctx.prisma, locationId, 'Beto Ruiz Soto');

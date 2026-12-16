@@ -1,4 +1,11 @@
-import { displayName, formalName, fullName, greetingName, rosterName } from './person-name';
+import {
+  confirmationName,
+  displayName,
+  formalName,
+  fullName,
+  greetingName,
+  rosterName,
+} from './person-name';
 
 describe('Composición del nombre', () => {
   const ana = {
@@ -100,6 +107,31 @@ describe('Composición del nombre', () => {
       expect(rosterName({ ...ana, firstName: 'Maximiliano', paternalSurname: 'Valenzuela' })).toBe(
         'Maximiliano Valenzuela',
       );
+    });
+  });
+
+  describe('confirmationName, para el mensaje de confirmaciones', () => {
+    it('usa los dos nombres, el apellido paterno y la inicial del materno', () => {
+      expect(
+        confirmationName({
+          ...ana,
+          firstName: 'María Guadalupe',
+          paternalSurname: 'Olivares',
+          maternalSurname: 'Estrada',
+        }),
+      ).toBe('María Guadalupe Olivares E.');
+    });
+
+    it('recorta a dos nombres como máximo', () => {
+      expect(confirmationName({ ...ana, firstName: 'Ana María Luisa' })).toBe('Ana María López P.');
+    });
+
+    it('sin apellido materno termina en el paterno', () => {
+      expect(confirmationName(unSoloApellido)).toBe('John Smith');
+    });
+
+    it('ignora el nombre elegido', () => {
+      expect(confirmationName({ ...ana, displayName: 'Anita' })).toBe('Ana María López P.');
     });
   });
 });

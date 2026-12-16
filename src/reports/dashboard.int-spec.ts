@@ -106,6 +106,57 @@ describe('Tablero de administradores (integración)', () => {
       expect(registro.actorType).toBe('ADMIN');
       expect(registro.actorName).toBe('Elena Mora');
     });
+    it('marca como tardía la baja registrada en un turno que ya pasó', async () => {
+      const location = await createLocation(ctx.prisma);
+      const ana = await createParticipant(ctx.prisma, location.id, 'Ana López');
+      const shift = await createShift(ctx.prisma, location.id, {
+        startsAt: new Date('2026-08-24T13:00:00.000Z'),
+        participantIds: [ana.id],
+      });
+      const asignacion = await ctx.prisma.assignment.findFirstOrThrow({
+        where: { shiftId: shift.id },
+      });
+      await assignments.cancel({ assignmentId: asignacion.id, ...admin(), reasonCode: 'trabajo' });
+
+      const tablero = await dashboardReport.dashboard(location.id, RANGO_INICIO, RANGO_FIN);
+
+      expect(tablero.days[0].shifts[0].cancellations).toEqual([
+        expect.objectContaining({ name: 'Ana López', late: true }),
+      ]);
+    });
+
+    it('trae el nombre del motivo, también de uno que ya no se ofrece', async () => {
+      const { location, shift, gente } = await escenario();
+      const [primera, segunda] = await Promise.all(
+        [gente[0], gente[1]].map((persona) =>
+          ctx.prisma.assignment.findFirstOrThrow({
+            where: { shiftId: shift.id, participantId: persona.id },
+          }),
+        ),
+      );
+      await assignments.cancel({ assignmentId: primera.id, ...admin(), reasonCode: 'asamblea' });
+      await assignments.cancel({ assignmentId: segunda.id, ...admin(), reasonCode: 'viaje' });
+
+      const tablero = await dashboardReport.dashboard(location.id, RANGO_INICIO, RANGO_FIN);
+      const bajas = tablero.days[0].shifts[0].cancellations;
+
+      expect(bajas.map((baja) => [baja.reasonCode, baja.reasonLabel]).sort()).toEqual([
+        ['asamblea', 'Asamblea'],
+        ['viaje', 'Viaje'],
+      ]);
+    });
+
+    it('una baja a tiempo no se marca como tardía', async () => {
+      const { location, shift, gente } = await escenario();
+      const asignacion = await ctx.prisma.assignment.findFirstOrThrow({
+        where: { shiftId: shift.id, participantId: gente[0].id },
+      });
+      await assignments.cancel({ assignmentId: asignacion.id, ...admin(), reasonCode: 'otro' });
+
+      const tablero = await dashboardReport.dashboard(location.id, RANGO_INICIO, RANGO_FIN);
+
+      expect(tablero.days[0].shifts[0].cancellations[0].late).toBe(false);
+    });
   });
 
   describe('asignación manual', () => {
@@ -269,7 +320,11 @@ describe('Tablero de administradores (integración)', () => {
       const segunda = await ctx.prisma.assignment.findFirstOrThrow({
         where: { shiftId: shift.id, participantId: gente[1].id },
       });
-      await assignments.cancel({ assignmentId: segunda.id, ...admin(), reasonCode: 'viaje' });
+      await assignments.cancel({
+        assignmentId: segunda.id,
+        ...admin(),
+        reasonCode: 'visita_circuito',
+      });
 
       const bajoMinimo = await dashboardReport.dashboard(location.id, RANGO_INICIO, RANGO_FIN);
       expect(bajoMinimo.days[0].shifts[0].need).toBe('bajoMinimo');
@@ -534,6 +589,25 @@ describe('Tablero de administradores (integración)', () => {
       expect(borrador.truncated).toBe(false);
     });
 
+    it('no pide un turno que ya empezó, aunque una baja tardía lo dejó incompleto', async () => {
+      const location = await createLocation(ctx.prisma, { minCapacity: 2, defaultCapacity: 3 });
+      const ana = await createParticipant(ctx.prisma, location.id, 'Ana López');
+      // Hoy a las 7:00 locales; el reloj marca el mediodía.
+      const shift = await createShift(ctx.prisma, location.id, {
+        startsAt: new Date('2026-08-25T13:00:00.000Z'),
+        capacity: 1,
+        participantIds: [ana.id],
+      });
+      const asignacion = await ctx.prisma.assignment.findFirstOrThrow({
+        where: { shiftId: shift.id },
+      });
+      await assignments.cancel({ assignmentId: asignacion.id, ...admin(), reasonCode: 'otro' });
+
+      const borrador = await poll.build(location.id, RANGO_INICIO, RANGO_FIN);
+
+      expect(borrador.options).toHaveLength(0);
+    });
+
     it('marca am y pm en los dos extremos solo cuando el turno cruza el mediodía', async () => {
       const location = await createLocation(ctx.prisma, { minCapacity: 2, defaultCapacity: 3 });
       await createShift(ctx.prisma, location.id, {
@@ -628,11 +702,14 @@ describe('Tablero de administradores (integración)', () => {
 
       // Es la redacción acordada, palabra por palabra: el grupo de suplencias no
       // es el del punto y el mensaje tiene que decir a dónde habría que llegar.
+      // Solo la petición: los turnos van como opciones de la encuesta.
       expect(borrador.substitutesText).toBe(
         'Queridos hermanos. Requerimos su apoyo para cubrir las siguientes necesidades en el ' +
-          '*Pto. 3 Chipitlan, Secundaria #4* en los siguientes turnos:\n\n' +
-          'Dom. 30 de *07:00 a 09:00 am* (Un(a) Participante)',
+          '*Pto. 3 Chipitlan, Secundaria #4* en los siguientes turnos:',
       );
+      expect(borrador.options.map((o) => o.text)).toEqual([
+        'Dom. 30 de *07:00 a 09:00 am* (Un(a) Participante)',
+      ]);
     });
 
     it('usa solo el nombre del punto cuando no tiene dirección registrada', async () => {
@@ -644,7 +721,7 @@ describe('Tablero de administradores (integración)', () => {
 
       const borrador = await poll.build(location.id, RANGO_INICIO, RANGO_FIN);
 
-      expect(borrador.substitutesText.split('\n')[0]).toBe(
+      expect(borrador.substitutesText).toBe(
         'Queridos hermanos. Requerimos su apoyo para cubrir las siguientes necesidades en el ' +
           '*Pto. 3 Chipitlan* en los siguientes turnos:',
       );
@@ -655,22 +732,11 @@ describe('Tablero de administradores (integración)', () => {
 
       const borrador = await poll.build(location.id, RANGO_INICIO, RANGO_FIN);
 
-      // Sin turnos, el aviso es el mismo para los dos grupos: no se arma la
-      // petición a suplencias, que es la que nombra el punto.
-      expect(borrador.substitutesText).toBe(borrador.plainText);
-      expect(borrador.substitutesText).not.toContain(location.name);
-      expect(borrador.substitutesText).not.toContain('Requerimos su apoyo');
-      expect(borrador.substitutesText).toContain('no hay turnos por cubrir');
-    });
-
-    it('lo dice con claridad cuando no hace falta cubrir nada', async () => {
-      const { location } = await escenario(3);
-      const borrador = await poll.build(location.id, RANGO_INICIO, RANGO_FIN);
-
-      expect(borrador.options).toHaveLength(0);
       // Sin la petición de apoyo delante: pedir ayuda y decir que no hace falta
       // se contradice.
-      expect(borrador.plainText).toBe(
+      expect(borrador.options).toHaveLength(0);
+      expect(borrador.substitutesText).not.toContain(location.name);
+      expect(borrador.substitutesText).toBe(
         'Queridos hermanos. Por ahora no hay turnos por cubrir. ¡Gracias!',
       );
     });

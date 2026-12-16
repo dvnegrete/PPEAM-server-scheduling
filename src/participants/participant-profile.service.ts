@@ -13,6 +13,7 @@ import {
   ParticipantRole,
   ParticipantStatus,
   Prisma,
+  ShiftStatus,
 } from '@prisma/client';
 import { AUDIT_ACTIONS, AuditService } from '../audit/audit.service';
 import { formalName, fullName } from '../common/names/person-name';
@@ -409,7 +410,9 @@ export class ParticipantProfileService {
       where: {
         participantId: params.participantId,
         status: { in: OCCUPYING_STATUSES },
-        shift: { startsAt: { gt: this.time.now() } },
+        // Un turno cancelado por completo conserva a su gente para poder
+        // reactivarlo; ahí no hay baja que registrar.
+        shift: { startsAt: { gt: this.time.now() }, status: { not: ShiftStatus.CANCELLED } },
       },
       select: { id: true },
     });

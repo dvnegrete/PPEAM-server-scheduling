@@ -15,10 +15,6 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CoverageService } from './coverage.service';
 import { OCCUPYING_STATUSES, ShiftsService } from './shifts.service';
 
-/** Motivos frecuentes, para poder agruparlos en los reportes. */
-export const CANCEL_REASON_CODES = ['enfermedad', 'trabajo', 'viaje', 'otro'] as const;
-export type CancelReasonCode = (typeof CANCEL_REASON_CODES)[number];
-
 export interface CancelParams {
   assignmentId: string;
   /** Quién ejecuta la baja; null cuando la origina el propio participante. */
@@ -77,6 +73,11 @@ export class AssignmentsService {
    * La baja se aplica de inmediato, sin esperar la aprobación de nadie: esa
    * espera es justamente el problema que el sistema viene a resolver. El
    * encargado se entera enseguida y puede revisarla, pero nunca la bloquea.
+   *
+   * En un turno que ya empezó, un administrador puede registrarla después —por
+   * ejemplo, cuando alguien faltó y el motivo se supo más tarde—. Queda solo
+   * para el histórico: sin evento, sin vacante y sin alerta. Se reconoce porque
+   * `cancelledAt` es posterior al inicio del turno.
    */
   async cancel(params: CancelParams): Promise<void> {
     const assignment = await this.prisma.assignment.findUnique({
@@ -91,7 +92,11 @@ export class AssignmentsService {
     if (assignment.shift.status === ShiftStatus.CANCELLED) {
       throw new BadRequestException('Ese turno fue cancelado por completo');
     }
-    if (assignment.shift.endsAt < this.time.now()) {
+    // Un turno que ya empezó solo admite la baja como registro histórico, y
+    // solo desde el panel: es quien se entera después de que alguien faltó y por
+    // qué. El participante no puede cancelar algo que ya ocurrió.
+    const late = assignment.shift.startsAt <= this.time.now();
+    if (late && params.actorType !== ActorType.ADMIN) {
       throw new BadRequestException('Ese turno ya pasó');
     }
 
@@ -125,6 +130,7 @@ export class AssignmentsService {
             status: AssignmentStatus.CANCELLED,
             reason: params.reason ?? null,
             reasonCode: params.reasonCode ?? null,
+            ...(late && { late: true }),
           },
           metadata: {
             shiftId: assignment.shiftId,
@@ -141,6 +147,16 @@ export class AssignmentsService {
         where: { shiftId: assignment.shiftId, status: { in: OCCUPYING_STATUSES } },
       });
     });
+
+    if (late) {
+      // Histórico: el lugar ya no se puede ocupar, así que no hay a quién
+      // convocar ni hueco que anunciar.
+      this.logger.log(
+        `${displayName(assignment.participant)} queda registrada su baja de ${shiftLabel}, ` +
+          'ya pasado, solo para el histórico',
+      );
+      return;
+    }
 
     if (params.notify === false) {
       this.logger.log(

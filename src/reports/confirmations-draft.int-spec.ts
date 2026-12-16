@@ -1,4 +1,4 @@
-import { AssignmentOrigin, AssignmentStatus } from '@prisma/client';
+import { AssignmentOrigin, AssignmentStatus, ShiftStatus } from '@prisma/client';
 import { createLocation, createParticipant, createShift } from '../../test/helpers/fixtures';
 import { createFullTestContext, resetDatabase, TestContext } from '../../test/helpers/test-context';
 import { AUDIT_ACTIONS } from '../audit/audit.service';
@@ -52,6 +52,21 @@ describe('Mensaje de confirmaciones para el grupo (integración)', () => {
   }
 
   describe('el borrador', () => {
+    it('no incluye a quien cubre un turno cancelado por completo', async () => {
+      const location = await createLocation(ctx.prisma);
+      const shift = await createShift(ctx.prisma, location.id, { startsAt: SABADO });
+      const martha = await createParticipant(ctx.prisma, location.id, 'Martha López Ruiz');
+      await cubre(shift.id, martha.id);
+      await ctx.prisma.shift.update({
+        where: { id: shift.id },
+        data: { status: ShiftStatus.CANCELLED },
+      });
+
+      const borrador = await confirmaciones.build(location.id);
+
+      expect(borrador.rows).toHaveLength(0);
+    });
+
     it('agrupa en una línea a quienes cubren el mismo turno, con su nombre completo', async () => {
       const location = await createLocation(ctx.prisma);
       const shift = await createShift(ctx.prisma, location.id, {
@@ -67,9 +82,9 @@ describe('Mensaje de confirmaciones para el grupo (integración)', () => {
 
       expect(borrador.rows).toHaveLength(2);
       expect(borrador.text).toBe(
-        'Confirmamos el siguiente horario:\n' +
-          '- Sáb. 29 de *09:00 a 11:00 am*: [Martha López Ruiz] y [Ricardo Peña Soto]\n\n' +
-          'Gracias hermanos agradecemos su disponibilidad, Jehová les bendiga',
+        '✅ Confirmamos el siguiente horario:\n' +
+          '- Sáb. 29 de *09:00 a 11:00 am*: *Martha López R.* y *Ricardo Peña S.*\n\n' +
+          'Gracias hermanos(as) por su disponibilidad, Jehová les bendiga',
       );
     });
 
@@ -91,10 +106,34 @@ describe('Mensaje de confirmaciones para el grupo (integración)', () => {
       const borrador = await confirmaciones.build(location.id);
 
       expect(borrador.text).toBe(
-        'Confirmamos los siguientes horarios:\n' +
-          '- Sáb. 29 de *09:00 a 11:00 am*: [Martha López Ruiz]\n' +
-          '- Dom. 30 de *07:00 a 09:00 am*: [Elena Núñez]\n\n' +
-          'Gracias hermanos agradecemos su disponibilidad, Jehová les bendiga',
+        '✅ Confirmamos los siguientes horarios:\n' +
+          '- Sáb. 29 de *09:00 a 11:00 am*: *Martha López R.*\n' +
+          '- Dom. 30 de *07:00 a 09:00 am*: *Elena Núñez*\n\n' +
+          'Gracias hermanos(as) por su disponibilidad, Jehová les bendiga',
+      );
+    });
+
+    it('a una sola persona le agradece en singular, aunque cubra dos turnos', async () => {
+      const location = await createLocation(ctx.prisma);
+      const sabado = await createShift(ctx.prisma, location.id, {
+        startsAt: SABADO,
+        startMinute: 9 * 60,
+      });
+      const domingo = await createShift(ctx.prisma, location.id, {
+        startsAt: DOMINGO,
+        startMinute: 7 * 60,
+      });
+      const martha = await createParticipant(ctx.prisma, location.id, 'Martha López Ruiz');
+      await cubre(sabado.id, martha.id);
+      await cubre(domingo.id, martha.id);
+
+      const borrador = await confirmaciones.build(location.id);
+
+      expect(borrador.text).toBe(
+        '✅ Confirmamos los siguientes horarios:\n' +
+          '- Sáb. 29 de *09:00 a 11:00 am*: *Martha López R.*\n' +
+          '- Dom. 30 de *07:00 a 09:00 am*: *Martha López R.*\n\n' +
+          'Gracias hermano(a) por su disponibilidad, Jehová le bendiga',
       );
     });
 
@@ -107,7 +146,7 @@ describe('Mensaje de confirmaciones para el grupo (integración)', () => {
       const borrador = await confirmaciones.build(location.id);
 
       expect(borrador.rows[0].name).toBe('Dora Sosa');
-      expect(borrador.text).toContain('[Dora Sosa]');
+      expect(borrador.text).toContain('*Dora Sosa*');
     });
 
     it('deja fuera los turnos que ya pasaron', async () => {
@@ -209,8 +248,8 @@ describe('Mensaje de confirmaciones para el grupo (integración)', () => {
       const resultado = await confirmaciones.announce(location.id, [deMartha], encargado);
 
       expect(resultado.draft.rows.map((row) => row.key)).toEqual([deElena]);
-      expect(resultado.draft.text).toContain('[Elena Núñez]');
-      expect(resultado.draft.text).not.toContain('[Martha López Ruiz]');
+      expect(resultado.draft.text).toContain('*Elena Núñez*');
+      expect(resultado.draft.text).not.toContain('*Martha López R.*');
     });
 
     it('si otro encargado ya la había marcado, no duplica la entrada y lo avisa', async () => {

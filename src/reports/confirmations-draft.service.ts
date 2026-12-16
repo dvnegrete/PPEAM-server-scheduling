@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { ActorType, AssignmentOrigin } from '@prisma/client';
+import { ActorType, AssignmentOrigin, ShiftStatus } from '@prisma/client';
 import { AUDIT_ACTIONS, AuditService } from '../audit/audit.service';
-import { fullName } from '../common/names/person-name';
+import { confirmationName, fullName } from '../common/names/person-name';
 import { TimeService } from '../common/time/time.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { OCCUPYING_STATUSES } from '../scheduling/shifts.service';
@@ -25,8 +25,10 @@ export interface ConfirmationRow {
   range: string;
   startMinute: number;
   endMinute: number;
-  /** Nombre completo: lo que va dentro de los corchetes y lo que se lee en la lista. */
+  /** Nombre completo: lo que se lee en la lista del panel. */
   name: string;
+  /** «María Guadalupe Olivares E.»: lo que va en el mensaje, entre asteriscos. */
+  messageName: string;
   assignedAt: string | null;
   assignedByName: string | null;
 }
@@ -50,8 +52,19 @@ interface Actor {
   name?: string | null;
 }
 
-/** Despedida del mensaje de confirmación; el panel la repite al rearmarlo. */
-const CLOSING_MESSAGE = 'Gracias hermanos agradecemos su disponibilidad, Jehová les bendiga';
+/**
+ * Despedida del mensaje de confirmación; el panel la repite al rearmarlo.
+ *
+ * Va en singular cuando el mensaje confirma a una sola persona, aunque cubra
+ * varios turnos. No se guarda el sexo de los participantes, así que el singular
+ * es «hermano(a)» y el plural «hermanos(as)»: un grupo solo de hermanas no
+ * debe leerse en masculino.
+ */
+export function closingMessage(people: number): string {
+  return people === 1
+    ? 'Gracias hermano(a) por su disponibilidad, Jehová le bendiga'
+    : 'Gracias hermanos(as) por su disponibilidad, Jehová les bendiga';
+}
 
 /**
  * Arma el mensaje con el que se confirma en el grupo a quien va a cubrir un turno.
@@ -61,11 +74,10 @@ const CLOSING_MESSAGE = 'Gracias hermanos agradecemos su disponibilidad, Jehová
  * encargado confirma que ya lo publicó, dejarlo anotado en la bitácora para que
  * nadie vuelva a salir en el mensaje siguiente.
  *
- * Los nombres salen **entre corchetes** a propósito: una mención de WhatsApp no
- * viaja en el texto —el cliente la adjunta como metadato—, así que un «@Nombre»
- * pegado no notificaría a nadie. El corchete marca dónde tiene que etiquetar la
- * persona que publica, y con el nombre completo para que no dude entre dos
- * participantes que se llamen igual.
+ * Los nombres salen **entre asteriscos** (negritas en WhatsApp) y abreviados
+ * —«María Guadalupe Olivares E.»—: hay encargados que no pueden etiquetar y
+ * pegan el mensaje tal cual, así que el texto no publica el nombre completo,
+ * pero sí lo bastante para no dudar entre dos participantes que se llamen igual.
  */
 @Injectable()
 export class ConfirmationsDraftService {
@@ -187,7 +199,13 @@ export class ConfirmationsDraftService {
       where: {
         origin: AssignmentOrigin.COVERAGE,
         status: { in: OCCUPYING_STATUSES },
-        shift: { locationId, startsAt: { gte: desde, lte: hasta } },
+        // En un turno cancelado no hay nada que confirmar, aunque quienes estaban
+        // sigan anotados para poder reactivarlo.
+        shift: {
+          locationId,
+          startsAt: { gte: desde, lte: hasta },
+          status: { not: ShiftStatus.CANCELLED },
+        },
       },
       include: {
         shift: true,
@@ -217,6 +235,7 @@ export class ConfirmationsDraftService {
       startMinute: assignment.shift.startMinute,
       endMinute: assignment.shift.endMinute,
       name: fullName(assignment.participant),
+      messageName: confirmationName(assignment.participant),
       assignedAt: assignment.assignedAt?.toISOString() ?? null,
       assignedByName: assignment.assignedByName,
     }));
@@ -262,16 +281,17 @@ export class ConfirmationsDraftService {
 
     const encabezado =
       porTurno.size === 1
-        ? 'Confirmamos el siguiente horario:'
-        : 'Confirmamos los siguientes horarios:';
+        ? '✅ Confirmamos el siguiente horario:'
+        : '✅ Confirmamos los siguientes horarios:';
 
     const lineas = [...porTurno.values()].map((grupo) => {
-      const nombres = this.enumerar(grupo.map((row) => `[${row.name}]`));
+      const nombres = this.enumerar(grupo.map((row) => `*${row.messageName}*`));
       // Entre asteriscos WhatsApp lo pone en negritas, igual que en la encuesta.
       return `- ${grupo[0].dayLabel} de *${grupo[0].range}*: ${nombres}`;
     });
 
-    return `${encabezado}\n${lineas.join('\n')}\n\n${CLOSING_MESSAGE}`;
+    const personas = new Set(rows.map((row) => row.participantId)).size;
+    return `${encabezado}\n${lineas.join('\n')}\n\n${closingMessage(personas)}`;
   }
 
   /** «A», «A y B», «A, B y C». */
