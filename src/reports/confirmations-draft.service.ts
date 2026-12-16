@@ -50,8 +50,18 @@ interface Actor {
   name?: string | null;
 }
 
-/** Despedida del mensaje de confirmación; el panel la repite al rearmarlo. */
-const CLOSING_MESSAGE = 'Gracias hermanos agradecemos su disponibilidad, Jehová les bendiga';
+/**
+ * Despedida del mensaje de confirmación; el panel la repite al rearmarlo.
+ *
+ * Va en singular cuando el mensaje confirma a una sola persona, aunque cubra
+ * varios turnos. No se guarda el sexo de los participantes, así que el singular
+ * es «hermano(a)».
+ */
+export function closingMessage(people: number): string {
+  return people === 1
+    ? 'Gracias hermano(a) por su disponibilidad, Jehová le bendiga'
+    : 'Gracias hermanos por su disponibilidad, Jehová les bendiga';
+}
 
 /**
  * Arma el mensaje con el que se confirma en el grupo a quien va a cubrir un turno.
@@ -271,7 +281,8 @@ export class ConfirmationsDraftService {
       return `- ${grupo[0].dayLabel} de *${grupo[0].range}*: ${nombres}`;
     });
 
-    return `${encabezado}\n${lineas.join('\n')}\n\n${CLOSING_MESSAGE}`;
+    const personas = new Set(rows.map((row) => row.participantId)).size;
+    return `${encabezado}\n${lineas.join('\n')}\n\n${closingMessage(personas)}`;
   }
 
   /** «A», «A y B», «A, B y C». */

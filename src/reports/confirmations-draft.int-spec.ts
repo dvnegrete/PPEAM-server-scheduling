@@ -69,7 +69,7 @@ describe('Mensaje de confirmaciones para el grupo (integración)', () => {
       expect(borrador.text).toBe(
         'Confirmamos el siguiente horario:\n' +
           '- Sáb. 29 de *09:00 a 11:00 am*: [Martha López Ruiz] y [Ricardo Peña Soto]\n\n' +
-          'Gracias hermanos agradecemos su disponibilidad, Jehová les bendiga',
+          'Gracias hermanos por su disponibilidad, Jehová les bendiga',
       );
     });
 
@@ -94,7 +94,31 @@ describe('Mensaje de confirmaciones para el grupo (integración)', () => {
         'Confirmamos los siguientes horarios:\n' +
           '- Sáb. 29 de *09:00 a 11:00 am*: [Martha López Ruiz]\n' +
           '- Dom. 30 de *07:00 a 09:00 am*: [Elena Núñez]\n\n' +
-          'Gracias hermanos agradecemos su disponibilidad, Jehová les bendiga',
+          'Gracias hermanos por su disponibilidad, Jehová les bendiga',
+      );
+    });
+
+    it('a una sola persona le agradece en singular, aunque cubra dos turnos', async () => {
+      const location = await createLocation(ctx.prisma);
+      const sabado = await createShift(ctx.prisma, location.id, {
+        startsAt: SABADO,
+        startMinute: 9 * 60,
+      });
+      const domingo = await createShift(ctx.prisma, location.id, {
+        startsAt: DOMINGO,
+        startMinute: 7 * 60,
+      });
+      const martha = await createParticipant(ctx.prisma, location.id, 'Martha López Ruiz');
+      await cubre(sabado.id, martha.id);
+      await cubre(domingo.id, martha.id);
+
+      const borrador = await confirmaciones.build(location.id);
+
+      expect(borrador.text).toBe(
+        'Confirmamos los siguientes horarios:\n' +
+          '- Sáb. 29 de *09:00 a 11:00 am*: [Martha López Ruiz]\n' +
+          '- Dom. 30 de *07:00 a 09:00 am*: [Martha López Ruiz]\n\n' +
+          'Gracias hermano(a) por su disponibilidad, Jehová le bendiga',
       );
     });
 
