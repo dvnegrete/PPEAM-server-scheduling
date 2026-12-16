@@ -5,6 +5,7 @@ import { captainOf } from '../common/captain/captain-of';
 import { displayName } from '../common/names/person-name';
 import { TimeService } from '../common/time/time.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { cancelReasonLabel } from '../scheduling/cancel-reasons';
 import { OCCUPYING_STATUSES } from '../scheduling/shifts.service';
 
 /** Nivel de necesidad de un turno; define el color con que se pinta en el tablero. */
@@ -55,6 +56,8 @@ export interface DashboardShift {
     cancelledAt: string | null;
     reason: string | null;
     reasonCode: string | null;
+    /** El nombre del motivo, ya resuelto, también para códigos que ya no se ofrecen. */
+    reasonLabel: string | null;
     cancelledByName: string | null;
     /** Registrada después de que empezó el turno: solo para el histórico. */
     late: boolean;
@@ -210,6 +213,9 @@ export class DashboardService {
           cancelledAt: assignment.cancelledAt?.toISOString() ?? null,
           reason: assignment.cancelReason,
           reasonCode: assignment.cancelReasonCode,
+          reasonLabel: assignment.cancelReasonCode
+            ? cancelReasonLabel(assignment.cancelReasonCode)
+            : null,
           cancelledByName: assignment.cancelledByName,
           late: assignment.cancelledAt !== null && assignment.cancelledAt > shift.startsAt,
         })),

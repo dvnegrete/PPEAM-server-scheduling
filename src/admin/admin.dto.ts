@@ -17,7 +17,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { AUDIT_CATEGORY_IDS, type AuditCategoryId } from '../audit/audit-catalog';
-import { CANCEL_REASON_CODES } from '../scheduling/assignments.service';
+import { SELECTABLE_CANCEL_REASON_CODES } from '../scheduling/cancel-reasons';
 import { SHIFT_CANCEL_REASON_CODES } from '../scheduling/shift-cancellation.service';
 
 export class LoginDto {
@@ -285,13 +285,14 @@ export class AnnounceConfirmationsDto {
 }
 
 export class CancelAssignmentDto {
-  @IsIn([...CANCEL_REASON_CODES], {
-    message: `El motivo debe ser uno de: ${CANCEL_REASON_CODES.join(', ')}`,
+  @IsIn(SELECTABLE_CANCEL_REASON_CODES, {
+    message: `El motivo debe ser uno de: ${SELECTABLE_CANCEL_REASON_CODES.join(', ')}`,
   })
   reasonCode!: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(200)
   reason?: string;
 
   /**

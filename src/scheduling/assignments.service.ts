@@ -15,10 +15,6 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CoverageService } from './coverage.service';
 import { OCCUPYING_STATUSES, ShiftsService } from './shifts.service';
 
-/** Motivos frecuentes, para poder agruparlos en los reportes. */
-export const CANCEL_REASON_CODES = ['enfermedad', 'trabajo', 'viaje', 'otro'] as const;
-export type CancelReasonCode = (typeof CANCEL_REASON_CODES)[number];
-
 export interface CancelParams {
   assignmentId: string;
   /** Quién ejecuta la baja; null cuando la origina el propio participante. */

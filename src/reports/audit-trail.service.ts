@@ -8,6 +8,7 @@ import {
   etiquetaDe,
 } from '../audit/audit-catalog';
 import { PrismaService } from '../prisma/prisma.service';
+import { cancelReasonLabel } from '../scheduling/cancel-reasons';
 
 /** Acciones que cuentan como «movimiento» en la actividad reciente. */
 export const MOVEMENT_ACTIONS = [
@@ -286,7 +287,7 @@ export class AuditTrailService {
     switch (log.action) {
       case 'assignment.cancelled':
         description = `${quien ?? 'Alguien'} canceló${turno ? ` ${turno}` : ''}`;
-        if (codigo) description += ` · ${codigo}`;
+        if (codigo) description += ` · ${cancelReasonLabel(codigo)}`;
         break;
       case 'assignment.released':
         description = `Se retiró a ${quien ?? 'alguien'}${turno ? ` de ${turno}` : ''}: ya no es titular del turno fijo`;

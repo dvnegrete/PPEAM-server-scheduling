@@ -856,7 +856,7 @@ describe('Motor de turnos (integración)', () => {
         actorId: 'admin-1',
         actorType: ActorType.ADMIN,
         actorName: 'Elena Mora',
-        reasonCode: 'viaje',
+        reasonCode: 'visita_circuito',
         reason: 'salen de la ciudad',
       };
 
@@ -875,7 +875,7 @@ describe('Motor de turnos (integración)', () => {
         expect(bajas).toHaveLength(2);
         expect(bajas.map((b) => b.participantId).sort()).toEqual([ana.id, beto.id].sort());
         // El motivo no se vuelve a preguntar: se copia tal cual.
-        expect(bajas.every((b) => b.cancelReasonCode === 'viaje')).toBe(true);
+        expect(bajas.every((b) => b.cancelReasonCode === 'visita_circuito')).toBe(true);
         expect(bajas.every((b) => b.cancelReason === 'salen de la ciudad')).toBe(true);
         expect(bajas.every((b) => b.cancelledByName === 'Elena Mora')).toBe(true);
       });

@@ -125,6 +125,27 @@ describe('Tablero de administradores (integración)', () => {
       ]);
     });
 
+    it('trae el nombre del motivo, también de uno que ya no se ofrece', async () => {
+      const { location, shift, gente } = await escenario();
+      const [primera, segunda] = await Promise.all(
+        [gente[0], gente[1]].map((persona) =>
+          ctx.prisma.assignment.findFirstOrThrow({
+            where: { shiftId: shift.id, participantId: persona.id },
+          }),
+        ),
+      );
+      await assignments.cancel({ assignmentId: primera.id, ...admin(), reasonCode: 'asamblea' });
+      await assignments.cancel({ assignmentId: segunda.id, ...admin(), reasonCode: 'viaje' });
+
+      const tablero = await dashboardReport.dashboard(location.id, RANGO_INICIO, RANGO_FIN);
+      const bajas = tablero.days[0].shifts[0].cancellations;
+
+      expect(bajas.map((baja) => [baja.reasonCode, baja.reasonLabel]).sort()).toEqual([
+        ['asamblea', 'Asamblea'],
+        ['viaje', 'Viaje'],
+      ]);
+    });
+
     it('una baja a tiempo no se marca como tardía', async () => {
       const { location, shift, gente } = await escenario();
       const asignacion = await ctx.prisma.assignment.findFirstOrThrow({
@@ -299,7 +320,11 @@ describe('Tablero de administradores (integración)', () => {
       const segunda = await ctx.prisma.assignment.findFirstOrThrow({
         where: { shiftId: shift.id, participantId: gente[1].id },
       });
-      await assignments.cancel({ assignmentId: segunda.id, ...admin(), reasonCode: 'viaje' });
+      await assignments.cancel({
+        assignmentId: segunda.id,
+        ...admin(),
+        reasonCode: 'visita_circuito',
+      });
 
       const bajoMinimo = await dashboardReport.dashboard(location.id, RANGO_INICIO, RANGO_FIN);
       expect(bajoMinimo.days[0].shifts[0].need).toBe('bajoMinimo');
