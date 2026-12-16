@@ -1001,7 +1001,7 @@ describe('Motor de turnos (integración)', () => {
       );
     });
 
-    it('rechaza cancelar un turno que ya pasó', async () => {
+    it('rechaza que el participante cancele un turno que ya pasó', async () => {
       const location = await createLocation(ctx.prisma);
       const ana = await createParticipant(ctx.prisma, location.id, 'Ana');
       const shift = await createShift(ctx.prisma, location.id, {
@@ -1013,6 +1013,77 @@ describe('Motor de turnos (integración)', () => {
       });
 
       await expect(assignments.cancel({ assignmentId: assignment.id })).rejects.toThrow(/ya pasó/);
+    });
+
+    it('en un turno pasado, el administrador la registra solo para el histórico', async () => {
+      const location = await createLocation(ctx.prisma, { minCapacity: 2 });
+      const ana = await createParticipant(ctx.prisma, location.id, 'Ana');
+      const beto = await createParticipant(ctx.prisma, location.id, 'Beto');
+      const shift = await createShift(ctx.prisma, location.id, {
+        startsAt: new Date('2026-08-20T13:00:00.000Z'),
+        participantIds: [ana.id, beto.id],
+      });
+      const assignment = await ctx.prisma.assignment.findFirstOrThrow({
+        where: { shiftId: shift.id, participantId: ana.id },
+      });
+
+      const cancelled = jest.fn();
+      const lowStaff = jest.fn();
+      ctx.events.on(DOMAIN_EVENTS.ASSIGNMENT_CANCELLED, cancelled);
+      ctx.events.on(DOMAIN_EVENTS.SHIFT_LOW_STAFF, lowStaff);
+
+      await assignments.cancel({
+        assignmentId: assignment.id,
+        actorId: 'admin-1',
+        actorType: ActorType.ADMIN,
+        actorName: 'Elena Mora',
+        reasonCode: 'enfermedad',
+        reason: 'Se supo después',
+      });
+
+      ctx.events.off(DOMAIN_EVENTS.ASSIGNMENT_CANCELLED, cancelled);
+      ctx.events.off(DOMAIN_EVENTS.SHIFT_LOW_STAFF, lowStaff);
+
+      const updated = await ctx.prisma.assignment.findUniqueOrThrow({
+        where: { id: assignment.id },
+      });
+      expect(updated.status).toBe(AssignmentStatus.CANCELLED);
+      expect(updated.cancelReasonCode).toBe('enfermedad');
+      expect(updated.cancelledAt!.getTime()).toBeGreaterThan(shift.startsAt.getTime());
+
+      // Sin convocatoria ni avisos: ese lugar ya no se puede ocupar.
+      expect(cancelled).not.toHaveBeenCalled();
+      expect(lowStaff).not.toHaveBeenCalled();
+      expect(await ctx.prisma.coverageRequest.count()).toBe(0);
+
+      const log = await ctx.prisma.auditLog.findFirstOrThrow({
+        where: { action: 'assignment.cancelled' },
+      });
+      expect(log.after).toMatchObject({ late: true });
+    });
+
+    it('sigue rechazando la baja en un turno cancelado por completo, aunque ya pasó', async () => {
+      const location = await createLocation(ctx.prisma);
+      const ana = await createParticipant(ctx.prisma, location.id, 'Ana');
+      const shift = await createShift(ctx.prisma, location.id, {
+        startsAt: new Date('2026-08-20T13:00:00.000Z'),
+        participantIds: [ana.id],
+      });
+      await ctx.prisma.shift.update({
+        where: { id: shift.id },
+        data: { status: ShiftStatus.CANCELLED },
+      });
+      const assignment = await ctx.prisma.assignment.findFirstOrThrow({
+        where: { shiftId: shift.id },
+      });
+
+      await expect(
+        assignments.cancel({
+          assignmentId: assignment.id,
+          actorId: 'admin-1',
+          actorType: ActorType.ADMIN,
+        }),
+      ).rejects.toThrow(/cancelado por completo/);
     });
   });
 

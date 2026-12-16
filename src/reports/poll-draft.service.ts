@@ -66,10 +66,15 @@ export class PollDraftService {
   ): Promise<PollDraft> {
     const location = await this.prisma.location.findUniqueOrThrow({ where: { id: locationId } });
 
+    // Un turno que ya empezó no se puede cubrir, aunque una baja registrada
+    // después lo haya dejado incompleto. El panel pide desde hoy a medianoche.
+    const now = this.time.now();
+    const desde = from > now ? from : now;
+
     const shifts = await this.prisma.shift.findMany({
       where: {
         locationId,
-        startsAt: { gte: from, lte: to },
+        startsAt: { gte: desde, lte: to },
         status: { not: ShiftStatus.CANCELLED },
       },
       include: {

@@ -53,6 +53,8 @@ export interface DashboardShift {
     reason: string | null;
     reasonCode: string | null;
     cancelledByName: string | null;
+    /** Registrada después de que empezó el turno: solo para el histórico. */
+    late: boolean;
   }>;
 }
 
@@ -204,6 +206,7 @@ export class DashboardService {
           reason: assignment.cancelReason,
           reasonCode: assignment.cancelReasonCode,
           cancelledByName: assignment.cancelledByName,
+          late: assignment.cancelledAt !== null && assignment.cancelledAt > shift.startsAt,
         })),
       });
     }

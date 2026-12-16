@@ -106,6 +106,36 @@ describe('Tablero de administradores (integración)', () => {
       expect(registro.actorType).toBe('ADMIN');
       expect(registro.actorName).toBe('Elena Mora');
     });
+    it('marca como tardía la baja registrada en un turno que ya pasó', async () => {
+      const location = await createLocation(ctx.prisma);
+      const ana = await createParticipant(ctx.prisma, location.id, 'Ana López');
+      const shift = await createShift(ctx.prisma, location.id, {
+        startsAt: new Date('2026-08-24T13:00:00.000Z'),
+        participantIds: [ana.id],
+      });
+      const asignacion = await ctx.prisma.assignment.findFirstOrThrow({
+        where: { shiftId: shift.id },
+      });
+      await assignments.cancel({ assignmentId: asignacion.id, ...admin(), reasonCode: 'trabajo' });
+
+      const tablero = await dashboardReport.dashboard(location.id, RANGO_INICIO, RANGO_FIN);
+
+      expect(tablero.days[0].shifts[0].cancellations).toEqual([
+        expect.objectContaining({ name: 'Ana López', late: true }),
+      ]);
+    });
+
+    it('una baja a tiempo no se marca como tardía', async () => {
+      const { location, shift, gente } = await escenario();
+      const asignacion = await ctx.prisma.assignment.findFirstOrThrow({
+        where: { shiftId: shift.id, participantId: gente[0].id },
+      });
+      await assignments.cancel({ assignmentId: asignacion.id, ...admin(), reasonCode: 'otro' });
+
+      const tablero = await dashboardReport.dashboard(location.id, RANGO_INICIO, RANGO_FIN);
+
+      expect(tablero.days[0].shifts[0].cancellations[0].late).toBe(false);
+    });
   });
 
   describe('asignación manual', () => {
@@ -532,6 +562,25 @@ describe('Tablero de administradores (integración)', () => {
         'Queridos hermanos. Requerimos su apoyo para cubrir las siguientes necesidades en los turnos:',
       );
       expect(borrador.truncated).toBe(false);
+    });
+
+    it('no pide un turno que ya empezó, aunque una baja tardía lo dejó incompleto', async () => {
+      const location = await createLocation(ctx.prisma, { minCapacity: 2, defaultCapacity: 3 });
+      const ana = await createParticipant(ctx.prisma, location.id, 'Ana López');
+      // Hoy a las 7:00 locales; el reloj marca el mediodía.
+      const shift = await createShift(ctx.prisma, location.id, {
+        startsAt: new Date('2026-08-25T13:00:00.000Z'),
+        capacity: 1,
+        participantIds: [ana.id],
+      });
+      const asignacion = await ctx.prisma.assignment.findFirstOrThrow({
+        where: { shiftId: shift.id },
+      });
+      await assignments.cancel({ assignmentId: asignacion.id, ...admin(), reasonCode: 'otro' });
+
+      const borrador = await poll.build(location.id, RANGO_INICIO, RANGO_FIN);
+
+      expect(borrador.options).toHaveLength(0);
     });
 
     it('marca am y pm en los dos extremos solo cuando el turno cruza el mediodía', async () => {
