@@ -18,6 +18,7 @@ import {
 } from 'class-validator';
 import { AUDIT_CATEGORY_IDS, type AuditCategoryId } from '../audit/audit-catalog';
 import { CANCEL_REASON_CODES } from '../scheduling/assignments.service';
+import { SHIFT_CANCEL_REASON_CODES } from '../scheduling/shift-cancellation.service';
 
 export class LoginDto {
   @IsEmail({}, { message: 'El correo no es válido' })
@@ -247,6 +248,27 @@ export class ConfirmationsQueryDto {
   @Min(1)
   @Max(60)
   days?: number;
+}
+
+/** Turnos del punto sobre los que se actúa: uno, o todos los de un día. */
+export class ShiftIdsDto {
+  @IsArray()
+  @ArrayNotEmpty({ message: 'Hay que indicar al menos un turno' })
+  @ArrayMaxSize(50)
+  @IsString({ each: true })
+  shiftIds!: string[];
+}
+
+export class CancelShiftsDto extends ShiftIdsDto {
+  @IsIn(SHIFT_CANCEL_REASON_CODES, {
+    message: `El motivo debe ser uno de: ${SHIFT_CANCEL_REASON_CODES.join(', ')}`,
+  })
+  reasonCode!: (typeof SHIFT_CANCEL_REASON_CODES)[number];
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  reason?: string;
 }
 
 export class AnnounceConfirmationsDto {

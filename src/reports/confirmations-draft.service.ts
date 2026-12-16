@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { ActorType, AssignmentOrigin } from '@prisma/client';
+import { ActorType, AssignmentOrigin, ShiftStatus } from '@prisma/client';
 import { AUDIT_ACTIONS, AuditService } from '../audit/audit.service';
 import { confirmationName, fullName } from '../common/names/person-name';
 import { TimeService } from '../common/time/time.service';
@@ -198,7 +198,13 @@ export class ConfirmationsDraftService {
       where: {
         origin: AssignmentOrigin.COVERAGE,
         status: { in: OCCUPYING_STATUSES },
-        shift: { locationId, startsAt: { gte: desde, lte: hasta } },
+        // En un turno cancelado no hay nada que confirmar, aunque quienes estaban
+        // sigan anotados para poder reactivarlo.
+        shift: {
+          locationId,
+          startsAt: { gte: desde, lte: hasta },
+          status: { not: ShiftStatus.CANCELLED },
+        },
       },
       include: {
         shift: true,

@@ -1,4 +1,4 @@
-import { AssignmentOrigin, AssignmentStatus } from '@prisma/client';
+import { AssignmentOrigin, AssignmentStatus, ShiftStatus } from '@prisma/client';
 import { createLocation, createParticipant, createShift } from '../../test/helpers/fixtures';
 import { createFullTestContext, resetDatabase, TestContext } from '../../test/helpers/test-context';
 import { AUDIT_ACTIONS } from '../audit/audit.service';
@@ -52,6 +52,21 @@ describe('Mensaje de confirmaciones para el grupo (integración)', () => {
   }
 
   describe('el borrador', () => {
+    it('no incluye a quien cubre un turno cancelado por completo', async () => {
+      const location = await createLocation(ctx.prisma);
+      const shift = await createShift(ctx.prisma, location.id, { startsAt: SABADO });
+      const martha = await createParticipant(ctx.prisma, location.id, 'Martha López Ruiz');
+      await cubre(shift.id, martha.id);
+      await ctx.prisma.shift.update({
+        where: { id: shift.id },
+        data: { status: ShiftStatus.CANCELLED },
+      });
+
+      const borrador = await confirmaciones.build(location.id);
+
+      expect(borrador.rows).toHaveLength(0);
+    });
+
     it('agrupa en una línea a quienes cubren el mismo turno, con su nombre completo', async () => {
       const location = await createLocation(ctx.prisma);
       const shift = await createShift(ctx.prisma, location.id, {

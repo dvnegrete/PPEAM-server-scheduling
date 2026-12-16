@@ -17,14 +17,17 @@ import { ConfirmationsDraftService } from '../reports/confirmations-draft.servic
 import { DashboardService } from '../reports/dashboard.service';
 import { PollDraftService } from '../reports/poll-draft.service';
 import { AssignmentsService } from '../scheduling/assignments.service';
+import { ShiftCancellationService } from '../scheduling/shift-cancellation.service';
 import { AdminAuthGuard } from './admin-auth.guard';
 import {
   AnnounceConfirmationsDto,
   CancelAssignmentDto,
+  CancelShiftsDto,
   ConfirmationsQueryDto,
   CoverShiftDto,
   PollDraftQueryDto,
   RangeQueryDto,
+  ShiftIdsDto,
 } from './admin.dto';
 import { AdminTokenPayload } from './auth.service';
 import { CurrentAdmin } from './current-admin.decorator';
@@ -40,6 +43,7 @@ export class AdminDashboardController {
     private readonly directory: ParticipantDirectoryService,
     private readonly pollDraft_: PollDraftService,
     private readonly confirmations: ConfirmationsDraftService,
+    private readonly shiftCancellation: ShiftCancellationService,
   ) {}
 
   @Get('locations/:id/dashboard')
@@ -76,6 +80,41 @@ export class AdminDashboardController {
 
     await this.assignments.cancel(params);
     return { ok: true, spouseCancelled: null };
+  }
+
+  /**
+   * Cancela turnos completos: uno, o todos los de un día. Quienes estaban en
+   * ellos siguen anotados, así que se puede deshacer con `reactivate`.
+   */
+  @Post('locations/:id/shifts/cancel')
+  @UseGuards(AdminAuthGuard)
+  @HttpCode(200)
+  cancelShifts(
+    @Param('id') id: string,
+    @Body() dto: CancelShiftsDto,
+    @CurrentAdmin() admin: AdminTokenPayload,
+  ) {
+    return this.shiftCancellation.cancel(
+      id,
+      dto.shiftIds,
+      { reasonCode: dto.reasonCode, reason: dto.reason },
+      { id: admin.sub, name: admin.name },
+    );
+  }
+
+  /** Deshace la cancelación de turnos completos. */
+  @Post('locations/:id/shifts/reactivate')
+  @UseGuards(AdminAuthGuard)
+  @HttpCode(200)
+  reactivateShifts(
+    @Param('id') id: string,
+    @Body() dto: ShiftIdsDto,
+    @CurrentAdmin() admin: AdminTokenPayload,
+  ) {
+    return this.shiftCancellation.reactivate(id, dto.shiftIds, {
+      id: admin.sub,
+      name: admin.name,
+    });
   }
 
   /** Registra a quien se ofreció en el grupo tras la encuesta. */

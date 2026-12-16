@@ -6,6 +6,8 @@ import { PrismaService } from '../prisma/prisma.service';
 export const AUDIT_ACTIONS = {
   SHIFT_GENERATED: 'shift.generated',
   SHIFT_CANCELLED: 'shift.cancelled',
+  /** Se deshizo la cancelación de un turno completo desde el panel. */
+  SHIFT_REACTIVATED: 'shift.reactivated',
   SHIFT_KEPT: 'shift.kept',
   ASSIGNMENT_CREATED: 'assignment.created',
   ASSIGNMENT_CONFIRMED: 'assignment.confirmed',

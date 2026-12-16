@@ -20,6 +20,9 @@ export interface DashboardShift {
   endMinute: number;
   startsAt: string;
   status: ShiftStatus;
+  /** Motivo ya redactado, si el turno se canceló completo. */
+  cancelledReason: string | null;
+  cancelledAt: string | null;
   capacity: number;
   occupied: number;
   /** Lugares que faltan para la **meta** del turno; es lo que se convoca. */
@@ -176,6 +179,8 @@ export class DashboardService {
         endMinute: shift.endMinute,
         startsAt: shift.startsAt.toISOString(),
         status: shift.status,
+        cancelledReason: shift.cancelledReason,
+        cancelledAt: shift.cancelledAt?.toISOString() ?? null,
         capacity: shift.capacity,
         occupied: ocupantes.length,
         freeSlots: Math.max(0, shift.capacity - ocupantes.length),

@@ -37,6 +37,7 @@ export const AUDIT_CATEGORIES: Record<AuditCategoryId, AuditCategory> = {
     actions: [
       A.SHIFT_GENERATED,
       A.SHIFT_CANCELLED,
+      A.SHIFT_REACTIVATED,
       A.SHIFT_KEPT,
       A.ASSIGNMENT_CREATED,
       A.ASSIGNMENT_CONFIRMED,
@@ -115,6 +116,7 @@ export const ACCIONES_SENSIBLES: readonly AuditAction[] = AUDIT_CATEGORIES.cuent
 const ETIQUETAS: Record<AuditAction, string> = {
   [A.SHIFT_GENERATED]: 'Turnos generados',
   [A.SHIFT_CANCELLED]: 'Turno cancelado',
+  [A.SHIFT_REACTIVATED]: 'Turno reactivado',
   [A.SHIFT_KEPT]: 'Turno sostenido',
   [A.ASSIGNMENT_CREATED]: 'Alta en un turno',
   [A.ASSIGNMENT_CONFIRMED]: 'Confirmación de asistencia',

@@ -18,6 +18,7 @@ export const MOVEMENT_ACTIONS = [
   'coverage.approved',
   'coverage.auto_approved',
   'shift.cancelled',
+  'shift.reactivated',
   'shift.kept',
 ] as const;
 
@@ -314,6 +315,10 @@ export class AuditTrailService {
         break;
       case 'shift.cancelled':
         description = `Se canceló el turno${turno ? ` ${turno}` : ''}`;
+        if (motivo) description += `: ${motivo}`;
+        break;
+      case 'shift.reactivated':
+        description = `Se reactivó el turno${turno ? ` ${turno}` : ''}`;
         break;
       case 'shift.kept':
         description = `Se decidió mantener el turno${turno ? ` ${turno}` : ''}`;
