@@ -32,7 +32,7 @@ export interface AbsenceCell {
 
 export interface AbsenceWeek {
   week: number;
-  /** «Semana 1 (01–07)» */
+  /** «Semana 1 (01–04)»: de lunes a domingo, la primera y la última pueden ser cortas. */
   label: string;
   /** Lunes a domingo. */
   days: AbsenceCell[];
@@ -121,9 +121,13 @@ export function buildAbsenceMonth(
   const weeks: AbsenceWeek[] = [];
   const weekdayTotals = [0, 0, 0, 0, 0, 0, 0];
 
-  for (let week = 1; (week - 1) * 7 < daysInMonth; week += 1) {
-    const first = (week - 1) * 7 + 1;
-    const last = Math.min(week * 7, daysInMonth);
+  // Semanas de calendario, de lunes a domingo, como en el Tablero: la primera
+  // va del día 1 al primer domingo (de 1 a 7 días) y la última, del último
+  // lunes al fin de mes.
+  let first = 1;
+  for (let week = 1; first <= daysInMonth; week += 1) {
+    const weekdayOfFirst = mondayFirst(new Date(Date.UTC(year, month - 1, first)));
+    const last = Math.min(first + (6 - weekdayOfFirst), daysInMonth);
     const days: AbsenceCell[] = Array.from({ length: 7 }, () => ({
       date: null,
       hasShifts: false,
@@ -132,7 +136,7 @@ export function buildAbsenceMonth(
     let total = 0;
 
     for (let day = first; day <= last; day += 1) {
-      const weekday = mondayFirst(new Date(Date.UTC(year, month - 1, day)));
+      const weekday = weekdayOfFirst + (day - first);
       const datos = byDay.get(day) ?? { hasShifts: false, absences: 0 };
       days[weekday] = { date: dayKey(year, month, day), ...datos };
       total += datos.absences;
@@ -145,6 +149,7 @@ export function buildAbsenceMonth(
       days,
       total,
     });
+    first = last + 1;
   }
 
   decisionCancellations.sort((a, b) => a.date.localeCompare(b.date));

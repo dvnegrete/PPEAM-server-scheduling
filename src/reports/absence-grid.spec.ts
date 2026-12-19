@@ -77,31 +77,38 @@ describe('shiftAbsences', () => {
 });
 
 describe('buildAbsenceMonth', () => {
-  it('arma las semanas por día del mes, con la última parcial', () => {
-    const diciembre = buildAbsenceMonth(2026, 12, 'Diciembre 2026', []);
-    expect(diciembre.weeks.map((semana) => semana.label)).toEqual([
-      'Semana 1 (01–07)',
-      'Semana 2 (08–14)',
-      'Semana 3 (15–21)',
-      'Semana 4 (22–28)',
-      'Semana 5 (29–31)',
+  it('arma semanas de lunes a domingo: la primera y la última pueden ser cortas', () => {
+    // Octubre de 2026 empieza en jueves: la Semana 1 es del jueves 1 al domingo 4.
+    expect(buildAbsenceMonth(2026, 10, 'Octubre 2026', []).weeks.map((s) => s.label)).toEqual([
+      'Semana 1 (01–04)',
+      'Semana 2 (05–11)',
+      'Semana 3 (12–18)',
+      'Semana 4 (19–25)',
+      'Semana 5 (26–31)',
     ]);
-
-    // Febrero de 2026 tiene 28 días: cuatro semanas exactas.
-    expect(buildAbsenceMonth(2026, 2, 'Febrero 2026', []).weeks).toHaveLength(4);
-    expect(buildAbsenceMonth(2026, 11, 'Noviembre 2026', []).weeks[4].label).toBe(
-      'Semana 5 (29–30)',
-    );
+    // Noviembre de 2026 empieza en domingo: la Semana 1 tiene un solo día y hay seis semanas.
+    expect(buildAbsenceMonth(2026, 11, 'Noviembre 2026', []).weeks.map((s) => s.label)).toEqual([
+      'Semana 1 (01–01)',
+      'Semana 2 (02–08)',
+      'Semana 3 (09–15)',
+      'Semana 4 (16–22)',
+      'Semana 5 (23–29)',
+      'Semana 6 (30–30)',
+    ]);
+    // Febrero de 2027 empieza en lunes y tiene 28 días: cuatro semanas completas.
+    expect(buildAbsenceMonth(2027, 2, 'Febrero 2027', []).weeks).toHaveLength(4);
   });
 
   it('pone cada día bajo su día de la semana: el 1 de diciembre de 2026 es martes', () => {
     const { weeks } = buildAbsenceMonth(2026, 12, 'Diciembre 2026', []);
+    expect(weeks[0].label).toBe('Semana 1 (01–06)');
     expect(weeks[0].days[MARTES].date).toBe('2026-12-01');
-    // El lunes de la Semana 1 es el 7, no el 30 de noviembre.
-    expect(weeks[0].days[LUNES].date).toBe('2026-12-07');
-    // La Semana 5 tiene solo martes 29, miércoles 30 y jueves 31.
-    expect(weeks[4].days.filter((dia) => dia.date !== null)).toHaveLength(3);
-    expect(weeks[4].days[LUNES].date).toBeNull();
+    // El lunes de la Semana 1 queda fuera del mes; el 7 ya es la Semana 2.
+    expect(weeks[0].days[LUNES].date).toBeNull();
+    expect(weeks[1].days[LUNES].date).toBe('2026-12-07');
+    // La última semana: lunes 28 a jueves 31.
+    expect(weeks[4].label).toBe('Semana 5 (28–31)');
+    expect(weeks[4].days.filter((dia) => dia.date !== null)).toHaveLength(4);
   });
 
   it('distingue los días sin turnos de los días sin ausencias', () => {
@@ -118,9 +125,11 @@ describe('buildAbsenceMonth', () => {
       turno({ date: new Date(Date.UTC(2026, 11, 14)), capacity: 4, occupying: 0 }),
     ]);
 
+    // Martes 1 (Semana 1), martes 8 (Semana 2) y lunes 14 (Semana 3).
     expect(mes.weeks[0].days[MARTES].absences).toBe(3);
     expect(mes.weeks[0].total).toBe(3);
-    expect(mes.weeks[1].total).toBe(5);
+    expect(mes.weeks[1].total).toBe(1);
+    expect(mes.weeks[2].total).toBe(4);
     expect(mes.weekdayTotals[MARTES]).toBe(4);
     expect(mes.weekdayTotals[LUNES]).toBe(4);
     expect(mes.total).toBe(8);
