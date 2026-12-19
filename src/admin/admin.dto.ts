@@ -53,6 +53,33 @@ export class MonthQueryDto {
   month!: number;
 }
 
+/** Un rango de meses: de `fromYear`/`fromMonth` a `toYear`/`toMonth`, ambos incluidos. */
+export class MonthRangeQueryDto {
+  @Type(() => Number)
+  @IsInt()
+  @Min(2020)
+  @Max(2100)
+  fromYear!: number;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(12)
+  fromMonth!: number;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(2020)
+  @Max(2100)
+  toYear!: number;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(12)
+  toMonth!: number;
+}
+
 export class CreateParticipantDto {
   @IsString()
   @IsNotEmpty({ message: 'El nombre es obligatorio' })
