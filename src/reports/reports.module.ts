@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AbsenceReportService } from './absence-report.service';
 import { AuditTrailService } from './audit-trail.service';
 import { ConfirmationsDraftService } from './confirmations-draft.service';
 import { DashboardService } from './dashboard.service';
@@ -9,6 +10,7 @@ import { ReportsService } from './reports.service';
 @Module({
   providers: [
     ReportsService,
+    AbsenceReportService,
     AuditTrailService,
     DashboardService,
     MonthRosterService,
@@ -17,6 +19,7 @@ import { ReportsService } from './reports.service';
   ],
   exports: [
     ReportsService,
+    AbsenceReportService,
     AuditTrailService,
     DashboardService,
     MonthRosterService,

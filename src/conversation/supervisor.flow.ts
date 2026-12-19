@@ -15,6 +15,10 @@ import { DOMAIN_EVENTS, ShiftCancelledEvent } from '../events/domain-events';
 import { MessageComposer } from '../messaging/message-composer';
 import { PrismaService } from '../prisma/prisma.service';
 import { CoverageService } from '../scheduling/coverage.service';
+import {
+  BOT_ASSIGNMENT_CANCEL_REASON,
+  BOT_SHIFT_CANCEL_REASON,
+} from '../scheduling/shift-cancellation.service';
 import { OCCUPYING_STATUSES, ShiftsService } from '../scheduling/shifts.service';
 import {
   SupervisorTasksService,
@@ -298,7 +302,7 @@ export class SupervisorFlow {
         data: {
           status: ShiftStatus.CANCELLED,
           cancelledAt: this.time.now(),
-          cancelledReason: 'Sin personal suficiente',
+          cancelledReason: BOT_SHIFT_CANCEL_REASON,
         },
       }),
       this.prisma.assignment.updateMany({
@@ -306,7 +310,7 @@ export class SupervisorFlow {
         data: {
           status: AssignmentStatus.CANCELLED,
           cancelledAt: this.time.now(),
-          cancelReason: 'Turno cancelado por falta de participantes',
+          cancelReason: BOT_ASSIGNMENT_CANCEL_REASON,
         },
       }),
     ]);

@@ -18,6 +18,29 @@ export const SHIFT_CANCEL_REASON_CODES = Object.keys(
   SHIFT_CANCEL_REASONS,
 ) as ShiftCancelReasonCode[];
 
+/** Lo que guarda el bot del encargado al cancelar un turno por falta de gente. */
+export const BOT_SHIFT_CANCEL_REASON = 'Sin personal suficiente';
+/** Lo que el bot pone a cada persona del turno que cancela: estaba, no faltó. */
+export const BOT_ASSIGNMENT_CANCEL_REASON = 'Turno cancelado por falta de participantes';
+
+/**
+ * El código del motivo a partir del texto guardado en el turno.
+ *
+ * El turno no tiene columna para el código, así que se reconoce por la
+ * etiqueta con la que empieza el texto. Lo del bot cuenta como falta del
+ * mínimo, y cualquier otro texto, como decisión de los encargados.
+ */
+export function shiftCancelReasonCode(cancelledReason: string | null): ShiftCancelReasonCode {
+  const texto = cancelledReason?.trim() ?? '';
+  if (texto === BOT_SHIFT_CANCEL_REASON) return 'sin_minimo';
+  const code = SHIFT_CANCEL_REASON_CODES.find(
+    (candidate) =>
+      texto === SHIFT_CANCEL_REASONS[candidate] ||
+      texto.startsWith(`${SHIFT_CANCEL_REASONS[candidate]} · `),
+  );
+  return code ?? 'decision';
+}
+
 /**
  * El texto que se guarda en `cancelledReason`: «Decisión de los encargados · lluvia».
  *
