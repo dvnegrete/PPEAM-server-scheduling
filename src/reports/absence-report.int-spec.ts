@@ -44,7 +44,8 @@ describe('Reporte de ausencias por turno (integración)', () => {
 
   it('suma los lugares que le faltaron a cada turno para su cupo', async () => {
     const { location, gente } = await escenario();
-    // Martes 4 de agosto, 07:00 local: cupo 3 y una baja, quedan 2.
+    // Martes 4 de agosto (Semana 2: agosto empieza en sábado), 07:00 local:
+    // cupo 3 y una baja, quedan 2.
     const shift = await createShift(ctx.prisma, location.id, {
       startsAt: new Date('2026-08-04T13:00:00.000Z'),
       participantIds: gente.map((p) => p.id),
@@ -63,7 +64,7 @@ describe('Reporte de ausencias por turno (integración)', () => {
 
     expect(months).toHaveLength(1);
     expect(months[0].label).toBe('Agosto 2026');
-    expect(months[0].weeks[0].days[MARTES]).toMatchObject({
+    expect(months[0].weeks[1].days[MARTES]).toMatchObject({
       date: '2026-08-04',
       hasShifts: true,
       absences: 1,
