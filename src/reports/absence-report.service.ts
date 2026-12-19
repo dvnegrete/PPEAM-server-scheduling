@@ -20,10 +20,12 @@ export interface AbsenceReport {
 }
 
 /**
- * Reporte de ausencias por turno: por cada mes, una tabla de semanas por días.
+ * Reporte de ausencias por turno: por cada mes, una tabla de semanas por días
+ * con los lugares que les faltaron a los turnos para llegar a su cupo.
  *
+ * Solo cuentan los turnos que ya empezaron: uno futuro todavía puede llenarse.
  * Lee de las asignaciones y del estado del turno, no de la bitácora: lo que
- * importa es cómo quedó cada turno, no el orden en que pasaron las cosas.
+ * importa es cómo quedó cada turno.
  */
 @Injectable()
 export class AbsenceReportService {
@@ -48,6 +50,7 @@ export class AbsenceReportService {
     const shifts = await this.prisma.shift.findMany({
       where: {
         locationId,
+        startsAt: { lte: this.time.now() },
         date: {
           gte: new Date(Date.UTC(from.year, from.month - 1, 1)),
           lt: new Date(Date.UTC(to.year, to.month, 1)),
@@ -67,9 +70,10 @@ export class AbsenceReportService {
 
     const porMes = new Map<string, AbsenceShift[]>();
     for (const shift of shifts) {
-      const cancelled = shift.assignments.filter((a) => a.status === AssignmentStatus.CANCELLED);
-      const delBot = cancelled.filter(
-        (a) => a.cancelReason === BOT_ASSIGNMENT_CANCEL_REASON,
+      const delBot = shift.assignments.filter(
+        (a) =>
+          a.status === AssignmentStatus.CANCELLED &&
+          a.cancelReason === BOT_ASSIGNMENT_CANCEL_REASON,
       ).length;
       const key = `${shift.date.getUTCFullYear()}-${shift.date.getUTCMonth() + 1}`;
       const lista = porMes.get(key) ?? [];
@@ -79,7 +83,6 @@ export class AbsenceReportService {
         range: this.time.formatRange12(shift.startMinute, shift.endMinute),
         capacity: shift.capacity,
         cancelledReason: shift.cancelledReason,
-        personalCancellations: cancelled.length - delBot,
         botCancellations: delBot,
         occupying: shift.assignments.filter((a) => OCCUPYING_STATUSES.includes(a.status)).length,
       });

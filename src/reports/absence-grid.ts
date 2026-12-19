@@ -17,9 +17,7 @@ export interface AbsenceShift {
   range: string;
   capacity: number;
   cancelledReason: string | null;
-  /** Bajas de participantes, sin las que puso el bot al cancelar el turno. */
-  personalCancellations: number;
-  /** Bajas que puso el bot: esa gente estaba, no faltó. */
+  /** Bajas que puso el bot al cancelar el turno: esa gente estaba, no faltó. */
   botCancellations: number;
   /** Asignados que siguen en pie (ASSIGNED o CONFIRMED). */
   occupying: number;
@@ -61,27 +59,23 @@ export interface AbsenceMonth {
 }
 
 /**
- * Cuántas ausencias aporta un turno.
+ * Cuántos lugares le faltaron a un turno: su cupo menos quienes lo tenían.
  *
- * - Turno en pie: las bajas de participantes.
- * - Cancelado porque no llegaron: las bajas más todos los que seguían
- *   asignados, porque ninguno llegó.
- * - Cancelado porque no se completó el mínimo (también lo del bot): los
- *   lugares que faltaron. Las bajas previas ya son lugares que faltaron, así
- *   que no se suman aparte; las del bot cuentan como presentes.
+ * Las cancelaciones de participantes no se cuentan aquí (van en otro reporte);
+ * solo importa si el turno llegó a su cupo.
+ *
+ * - Turno en pie: cupo − asignados.
+ * - Cancelado porque no llegaron o porque no se completó el mínimo (también lo
+ *   del bot): cupo − los que seguían asignados. Las bajas que puso el bot
+ *   cuentan como asignados, porque esa gente estaba.
  * - Cancelado por decisión de los encargados: nada.
  */
 export function shiftAbsences(shift: AbsenceShift): number {
-  if (shift.status !== ShiftStatus.CANCELLED) return shift.personalCancellations;
-
-  switch (shiftCancelReasonCode(shift.cancelledReason)) {
-    case 'no_llegaron':
-      return shift.personalCancellations + shift.occupying;
-    case 'sin_minimo':
-      return Math.max(0, shift.capacity - shift.occupying - shift.botCancellations);
-    default:
-      return 0;
+  if (shift.status !== ShiftStatus.CANCELLED) {
+    return Math.max(0, shift.capacity - shift.occupying);
   }
+  if (shiftCancelReasonCode(shift.cancelledReason) === 'decision') return 0;
+  return Math.max(0, shift.capacity - shift.occupying - shift.botCancellations);
 }
 
 /** Lunes = 0 … domingo = 6. */

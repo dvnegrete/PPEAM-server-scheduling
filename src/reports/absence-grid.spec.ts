@@ -5,15 +5,18 @@ import { type AbsenceShift, buildAbsenceMonth, shiftAbsences } from './absence-g
 function turno(overrides: Partial<AbsenceShift> = {}): AbsenceShift {
   return {
     date: new Date(Date.UTC(2026, 11, 1)),
-    status: ShiftStatus.OPEN,
+    status: ShiftStatus.FULL,
     range: '07:00 a 09:00 am',
     capacity: 3,
     cancelledReason: null,
-    personalCancellations: 0,
     botCancellations: 0,
     occupying: 3,
     ...overrides,
   };
+}
+
+function cancelado(cancelledReason: string, overrides: Partial<AbsenceShift> = {}) {
+  return turno({ status: ShiftStatus.CANCELLED, cancelledReason, ...overrides });
 }
 
 const LUNES = 0;
@@ -39,59 +42,37 @@ describe('shiftCancelReasonCode', () => {
 });
 
 describe('shiftAbsences', () => {
-  it('en un turno en pie cuenta las bajas de participantes', () => {
-    expect(shiftAbsences(turno({ personalCancellations: 2, occupying: 1 }))).toBe(2);
+  it('un turno completo no suma', () => {
+    expect(shiftAbsences(turno())).toBe(0);
   });
 
-  it('«No llegaron» suma las bajas y a todos los asignados', () => {
-    expect(
-      shiftAbsences(
-        turno({
-          status: ShiftStatus.CANCELLED,
-          cancelledReason: 'No llegaron los participantes',
-          personalCancellations: 1,
-          occupying: 2,
-        }),
-      ),
-    ).toBe(3);
+  it('un turno en pie suma los lugares que le faltaron para su cupo', () => {
+    expect(shiftAbsences(turno({ occupying: 1 }))).toBe(2);
+    expect(shiftAbsences(turno({ capacity: 4, occupying: 3 }))).toBe(1);
+    // Más gente que cupo no da negativo.
+    expect(shiftAbsences(turno({ occupying: 4 }))).toBe(0);
   });
 
-  it('«No se completó el mínimo» suma los lugares que faltaron, sin contar dos veces', () => {
+  it('«No llegaron» suma el cupo menos los que seguían asignados', () => {
+    expect(shiftAbsences(cancelado('No llegaron los participantes', { occupying: 2 }))).toBe(1);
+  });
+
+  it('«No se completó el mínimo» suma el cupo menos los que seguían asignados', () => {
     expect(
-      shiftAbsences(
-        turno({
-          status: ShiftStatus.CANCELLED,
-          cancelledReason: 'No se completó el mínimo de participantes',
-          personalCancellations: 1,
-          occupying: 1,
-        }),
-      ),
+      shiftAbsences(cancelado('No se completó el mínimo de participantes', { occupying: 1 })),
     ).toBe(2);
   });
 
-  it('lo del bot: sus bajas cuentan como presentes', () => {
+  it('lo del bot: sus bajas cuentan como asignados', () => {
     expect(
-      shiftAbsences(
-        turno({
-          status: ShiftStatus.CANCELLED,
-          cancelledReason: 'Sin personal suficiente',
-          botCancellations: 1,
-          occupying: 0,
-        }),
-      ),
+      shiftAbsences(cancelado('Sin personal suficiente', { botCancellations: 1, occupying: 0 })),
     ).toBe(2);
   });
 
   it('«Decisión de los encargados» no suma', () => {
-    expect(
-      shiftAbsences(
-        turno({
-          status: ShiftStatus.CANCELLED,
-          cancelledReason: 'Decisión de los encargados · lluvia',
-          personalCancellations: 1,
-        }),
-      ),
-    ).toBe(0);
+    expect(shiftAbsences(cancelado('Decisión de los encargados · lluvia', { occupying: 0 }))).toBe(
+      0,
+    );
   });
 });
 
@@ -131,10 +112,10 @@ describe('buildAbsenceMonth', () => {
 
   it('suma por día, por semana, por día de la semana y del mes', () => {
     const mes = buildAbsenceMonth(2026, 12, 'Diciembre 2026', [
-      turno({ personalCancellations: 1 }),
-      turno({ personalCancellations: 2 }),
-      turno({ date: new Date(Date.UTC(2026, 11, 8)), personalCancellations: 1 }),
-      turno({ date: new Date(Date.UTC(2026, 11, 14)), personalCancellations: 4 }),
+      turno({ occupying: 2 }),
+      turno({ occupying: 1 }),
+      turno({ date: new Date(Date.UTC(2026, 11, 8)), occupying: 2 }),
+      turno({ date: new Date(Date.UTC(2026, 11, 14)), capacity: 4, occupying: 0 }),
     ]);
 
     expect(mes.weeks[0].days[MARTES].absences).toBe(3);
@@ -147,16 +128,8 @@ describe('buildAbsenceMonth', () => {
 
   it('lista aparte solo los turnos cancelados por decisión de los encargados', () => {
     const mes = buildAbsenceMonth(2026, 12, 'Diciembre 2026', [
-      turno({
-        status: ShiftStatus.CANCELLED,
-        cancelledReason: 'Decisión de los encargados · lluvia',
-        occupying: 2,
-      }),
-      turno({
-        status: ShiftStatus.CANCELLED,
-        cancelledReason: 'No llegaron los participantes',
-        occupying: 2,
-      }),
+      cancelado('Decisión de los encargados · lluvia', { occupying: 2 }),
+      cancelado('No llegaron los participantes', { occupying: 1 }),
     ]);
 
     expect(mes.decisionCancellations).toEqual([
