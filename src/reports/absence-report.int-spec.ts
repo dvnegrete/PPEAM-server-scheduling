@@ -42,16 +42,21 @@ describe('Reporte de ausencias por turno (integración)', () => {
     return { location, gente };
   }
 
-  it('cuenta las bajas de participantes en el día de su turno', async () => {
+  it('suma los lugares que le faltaron a cada turno para su cupo', async () => {
     const { location, gente } = await escenario();
-    // Martes 4 de agosto, 07:00 local.
+    // Martes 4 de agosto, 07:00 local: cupo 3 y una baja, quedan 2.
     const shift = await createShift(ctx.prisma, location.id, {
       startsAt: new Date('2026-08-04T13:00:00.000Z'),
       participantIds: gente.map((p) => p.id),
     });
     await ctx.prisma.assignment.updateMany({
-      where: { shiftId: shift.id, participantId: { in: [gente[0].id, gente[1].id] } },
+      where: { shiftId: shift.id, participantId: gente[0].id },
       data: { status: AssignmentStatus.CANCELLED, cancelReasonCode: 'enfermedad' },
+    });
+    // Martes 4, 09:00 local: completo, no suma.
+    await createShift(ctx.prisma, location.id, {
+      startsAt: new Date('2026-08-04T15:00:00.000Z'),
+      participantIds: gente.map((p) => p.id),
     });
 
     const { months } = await report.absences(location.id, agosto, agosto);
@@ -61,9 +66,22 @@ describe('Reporte de ausencias por turno (integración)', () => {
     expect(months[0].weeks[0].days[MARTES]).toMatchObject({
       date: '2026-08-04',
       hasShifts: true,
-      absences: 2,
+      absences: 1,
     });
-    expect(months[0].total).toBe(2);
+    expect(months[0].total).toBe(1);
+  });
+
+  it('no cuenta los turnos que todavía no empiezan', async () => {
+    const { location } = await escenario();
+    // Sábado 29 de agosto, después de NOW: vacío, pero aún puede llenarse.
+    await createShift(ctx.prisma, location.id, {
+      startsAt: new Date('2026-08-29T13:00:00.000Z'),
+    });
+
+    const { months } = await report.absences(location.id, agosto, agosto);
+
+    expect(months[0].weeks[4].days[SABADO]).toMatchObject({ hasShifts: false, absences: 0 });
+    expect(months[0].total).toBe(0);
   });
 
   it('un turno cancelado por decisión no suma y sale en la lista', async () => {
@@ -92,9 +110,9 @@ describe('Reporte de ausencias por turno (integración)', () => {
     ]);
   });
 
-  it('uno cancelado porque no llegaron suma a sus asignados', async () => {
+  it('uno cancelado porque no llegaron suma el cupo menos los que seguían', async () => {
     const { location, gente } = await escenario();
-    // Sábado 8 de agosto.
+    // Sábado 8 de agosto, cupo 3 con dos asignados.
     const shift = await createShift(ctx.prisma, location.id, {
       startsAt: new Date('2026-08-08T13:00:00.000Z'),
       participantIds: [gente[0].id, gente[1].id],
@@ -103,7 +121,7 @@ describe('Reporte de ausencias por turno (integración)', () => {
 
     const { months } = await report.absences(location.id, agosto, agosto);
 
-    expect(months[0].weeks[1].days[SABADO].absences).toBe(2);
+    expect(months[0].weeks[1].days[SABADO].absences).toBe(1);
     expect(months[0].decisionCancellations).toHaveLength(0);
   });
 
